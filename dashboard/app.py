@@ -101,6 +101,50 @@ def load_evaluation_tables():
     return prospective, fairness
 
 
+@st.cache_data(show_spinner="Calculating T2 fairness metrics…")
+def calculate_fairness_metrics() -> pd.DataFrame:
+    """Calculate subgroup metrics from the saved T2 holdout data and model."""
+    stage_data = load_stage_data("T2")
+    model = load_stage_model("T2")
+    required = {"year", "target_at_risk", "gender", "disability", "imd_band"}
+    if stage_data.empty or model is None or not required.issubset(stage_data.columns):
+        return pd.DataFrame()
+
+    holdout = stage_data[stage_data["year"] == 2014].copy()
+    if holdout.empty:
+        return pd.DataFrame()
+
+    holdout["_y_true"] = holdout["target_at_risk"].astype(int)
+    holdout["_y_pred"] = np.asarray(model.predict(holdout), dtype=int)
+    records = []
+
+    for attribute in ["gender", "disability", "imd_band"]:
+        for subgroup, group in holdout.groupby(attribute, dropna=False):
+            y_true = group["_y_true"].to_numpy()
+            y_pred = group["_y_pred"].to_numpy()
+            positives = y_true == 1
+            negatives = y_true == 0
+            predicted_positive = y_pred == 1
+            tp = int(np.sum(positives & predicted_positive))
+            fp = int(np.sum(negatives & predicted_positive))
+            tn = int(np.sum(negatives & (y_pred == 0)))
+            n = len(group)
+
+            records.append({
+                "protected_attribute": attribute,
+                "subgroup": str(subgroup),
+                "sample_size": n,
+                "actual_at_risk_rate": float(np.mean(y_true)),
+                "selection_rate": float(np.mean(y_pred)),
+                "recall_equal_opportunity": tp / int(positives.sum()) if positives.any() else 0.0,
+                "precision": tp / int(predicted_positive.sum()) if predicted_positive.any() else 0.0,
+                "false_positive_rate": fp / int(negatives.sum()) if negatives.any() else 0.0,
+                "accuracy": float(np.mean(y_true == y_pred)),
+            })
+
+    return pd.DataFrame(records)
+
+
 # App Header
 st.title("🎓 Early Warning & Academic Performance Advisory System")
 st.caption(
@@ -182,7 +226,7 @@ with tab_overview:
     with col_chart1:
         perf_fig_path = FIGURES_DIR / "performance_progression.png"
         if perf_fig_path.is_file() and perf_fig_path.stat().st_size > 0:
-            st.image(str(perf_fig_path), caption="ROC-AUC Progression across Out-of-Time Test Set (2014 Cohorts)", use_container_width=True)
+            st.image(str(perf_fig_path), caption="ROC-AUC Progression across Out-of-Time Test Set (2014 Cohorts)", width="stretch")
         elif {"cutoff_stage", "model_name", "roc_auc"}.issubset(prospective_df.columns):
             chart_data = prospective_df.pivot_table(
                 index="cutoff_stage", columns="model_name", values="roc_auc", aggfunc="mean"
@@ -203,7 +247,7 @@ with tab_overview:
             stage_table = prospective_df[prospective_df["cutoff_stage"] == selected_stage][
                 ["model_name", "roc_auc", "pr_auc", "recall_at_risk", "precision_at_risk", "f1_at_risk"]
             ].sort_values(by="roc_auc", ascending=False)
-            st.dataframe(stage_table, use_container_width=True, hide_index=True)
+            st.dataframe(stage_table, width="stretch", hide_index=True)
 
         st.info(
             f"**Key Finding at {selected_stage}:** Behavioral interactions in VLE and assessment timeliness provide a "
@@ -277,7 +321,9 @@ with tab_student:
                 "Disability Declared": st_row["disability"],
                 "Registration Timing": f"{int(st_row['date_registration'])} days before start",
             }
-            st.table(pd.DataFrame(list(p_data.items()), columns=["Attribute", "Value"]))
+            profile_table = pd.DataFrame(list(p_data.items()), columns=["Attribute", "Value"])
+            profile_table["Value"] = profile_table["Value"].astype(str)
+            st.table(profile_table)
 
         with col_detail2:
             st.markdown("#### 📊 Behavioral & Assessment Footprint")
@@ -393,6 +439,8 @@ with tab_fairness:
     )
 
     _, fairness_df = load_evaluation_tables()
+    if fairness_df.empty:
+        fairness_df = calculate_fairness_metrics()
 
     if not fairness_df.empty and {
         "protected_attribute", "subgroup", "sample_size", "actual_at_risk_rate",
@@ -405,12 +453,16 @@ with tab_fairness:
             sub_fair = fairness_df[fairness_df["protected_attribute"] == attr_filter][
                 ["subgroup", "sample_size", "actual_at_risk_rate", "recall_equal_opportunity", "false_positive_rate", "accuracy"]
             ]
-            st.dataframe(sub_fair, use_container_width=True, hide_index=True)
+            st.dataframe(sub_fair, width="stretch", hide_index=True)
 
         with c_f2:
-            fairness_fig = FIGURES_DIR / "fairness_subgroup_analysis.png"
-            if fairness_fig.is_file() and fairness_fig.stat().st_size > 0:
-                st.image(str(fairness_fig), caption="Recall & False Positive Rate across IMD Poverty Bands", use_container_width=True)
+            imd_plot = fairness_df[fairness_df["protected_attribute"] == "imd_band"].sort_values("subgroup")
+            if not imd_plot.empty:
+                st.markdown("#### Recall and False Positive Rate by IMD Band")
+                st.bar_chart(
+                    imd_plot.set_index("subgroup")[["recall_equal_opportunity", "false_positive_rate"]],
+                    y_label="Rate",
+                )
 
         st.markdown("---")
         st.markdown(

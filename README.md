@@ -57,7 +57,7 @@ streamlit run dashboard/app.py
 
 ### Deploy on Streamlit Community Cloud
 
-The dashboard uses the app, processed checkpoint data, and trained models. Its performance view can use `models/evaluation_results.json`; fairness audit tables and figures are optional and are kept outside this GitHub repository. Runtime packages are listed in [dashboard/requirements.txt](dashboard/requirements.txt), including the scikit-learn version used to save the model files. The original OULAD extracts are not needed to run it. The `.gitignore` excludes those large raw files, local environment files, and the `presentation/` and `reports/` folders.
+The dashboard uses the app, processed checkpoint data, and trained models. Performance metrics load from `models/evaluation_results.json`; the fairness panel calculates subgroup metrics from the T2 2014 holdout data and saved model, so report files are not required. Runtime packages are listed in [dashboard/requirements.txt](dashboard/requirements.txt), including the scikit-learn version used to save the model files. The original OULAD extracts are not needed to run it. The `.gitignore` excludes those large raw files, local environment files, and the `presentation/` and `reports/` folders.
 
 1. Create an **empty** GitHub repository. Use a private repository unless you intend to make the student-level dashboard data publicly accessible.
 2. From this project folder, publish only the dashboard runtime files:
@@ -73,4 +73,4 @@ The dashboard uses the app, processed checkpoint data, and trained models. Its p
    Replace the GitHub URL with the repository you created. If this folder already becomes a Git repository, skip `git init`.
 3. Connect GitHub to [Streamlit Community Cloud](https://share.streamlit.io/), choose the repository and `main` branch, and set the app file to `dashboard/app.py`.
 
-Keep `presentation/`, `reports/`, `.streamlit/secrets.toml`, and the original `data/open_university_learning_analytics_data/` files out of the repository. The dashboard can still show performance metrics from `models/evaluation_results.json`; fairness audit artifacts are not included.
+Keep `presentation/`, `reports/`, `.streamlit/secrets.toml`, and the original `data/open_university_learning_analytics_data/` files out of the repository. The fairness audit is computed from the deployed T2 data and model.
