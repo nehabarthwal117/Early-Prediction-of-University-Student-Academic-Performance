@@ -1,0 +1,17 @@
+# Local Python environments and generated files
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+.idea/
+
+# Keep credentials out of GitHub
+.streamlit/secrets.toml
+
+# The dashboard uses data/processed; the original OULAD extracts are not needed
+# at runtime and are too large to include in the deployment repository.
+data/open_university_learning_analytics_data/
+
+# Temporary Office lock files
+~$*
