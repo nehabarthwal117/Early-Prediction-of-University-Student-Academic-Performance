@@ -76,8 +76,28 @@ def load_evaluation_tables():
     prospective_path = TABLES_DIR / "prospective_holdout_results.csv"
     fairness_path = TABLES_DIR / "fairness_audit_results.csv"
 
-    prospective = pd.read_csv(prospective_path) if prospective_path.exists() else pd.DataFrame()
-    fairness = pd.read_csv(fairness_path) if fairness_path.exists() else pd.DataFrame()
+    def read_optional_csv(path: Path) -> pd.DataFrame:
+        if not path.is_file() or path.stat().st_size == 0:
+            return pd.DataFrame()
+        try:
+            return pd.read_csv(path)
+        except pd.errors.EmptyDataError:
+            return pd.DataFrame()
+
+    prospective = read_optional_csv(prospective_path)
+    fairness = read_optional_csv(fairness_path)
+
+    # Keep the performance view working if its CSV was omitted or is empty.
+    # The model evaluation JSON is included with the trained model artifacts.
+    if prospective.empty:
+        results_path = MODELS_DIR / "evaluation_results.json"
+        if results_path.is_file() and results_path.stat().st_size > 0:
+            try:
+                results = json.loads(results_path.read_text(encoding="utf-8"))
+                prospective = pd.DataFrame(results.get("prospective_results", []))
+            except (OSError, json.JSONDecodeError, TypeError):
+                prospective = pd.DataFrame()
+
     return prospective, fairness
 
 
@@ -133,11 +153,21 @@ with tab_overview:
     prospective_df, _ = load_evaluation_tables()
 
     col1, col2, col3, col4 = st.columns(4)
-    if not prospective_df.empty:
-        lgbm_t0 = prospective_df[(prospective_df["cutoff_stage"] == "T0") & (prospective_df["model_name"] == "LightGBM")].iloc[0]
-        lgbm_t1 = prospective_df[(prospective_df["cutoff_stage"] == "T1") & (prospective_df["model_name"] == "LightGBM")].iloc[0]
-        lgbm_t2 = prospective_df[(prospective_df["cutoff_stage"] == "T2") & (prospective_df["model_name"] == "LightGBM")].iloc[0]
-        lgbm_t3 = prospective_df[(prospective_df["cutoff_stage"] == "T3") & (prospective_df["model_name"] == "LightGBM")].iloc[0]
+    lightgbm_by_stage = {}
+    if {"cutoff_stage", "model_name", "roc_auc", "recall_at_risk"}.issubset(prospective_df.columns):
+        for stage in ["T0", "T1", "T2", "T3"]:
+            matches = prospective_df[
+                (prospective_df["cutoff_stage"] == stage)
+                & (prospective_df["model_name"] == "LightGBM")
+            ]
+            if not matches.empty:
+                lightgbm_by_stage[stage] = matches.iloc[0]
+
+    if len(lightgbm_by_stage) == 4:
+        lgbm_t0 = lightgbm_by_stage["T0"]
+        lgbm_t1 = lightgbm_by_stage["T1"]
+        lgbm_t2 = lightgbm_by_stage["T2"]
+        lgbm_t3 = lightgbm_by_stage["T3"]
 
         with col1:
             st.metric("T0 (Day 0) ROC-AUC", f"{lgbm_t0['roc_auc']:.3f}", f"Recall: {lgbm_t0['recall_at_risk']:.1%}")
@@ -151,12 +181,25 @@ with tab_overview:
     col_chart1, col_chart2 = st.columns([3, 2])
     with col_chart1:
         perf_fig_path = FIGURES_DIR / "performance_progression.png"
-        if perf_fig_path.exists():
+        if perf_fig_path.is_file() and perf_fig_path.stat().st_size > 0:
             st.image(str(perf_fig_path), caption="ROC-AUC Progression across Out-of-Time Test Set (2014 Cohorts)", use_container_width=True)
+        elif {"cutoff_stage", "model_name", "roc_auc"}.issubset(prospective_df.columns):
+            chart_data = prospective_df.pivot_table(
+                index="cutoff_stage", columns="model_name", values="roc_auc", aggfunc="mean"
+            ).reindex(["T0", "T1", "T2", "T3"])
+            if not chart_data.empty:
+                st.line_chart(chart_data)
+            else:
+                st.info("Performance chart data is not available.")
+        else:
+            st.info("Performance chart data is not available.")
 
     with col_chart2:
         st.markdown("#### Model Comparison Table (Out-of-Time Test)")
-        if not prospective_df.empty:
+        if not prospective_df.empty and {
+            "cutoff_stage", "model_name", "roc_auc", "pr_auc",
+            "recall_at_risk", "precision_at_risk", "f1_at_risk",
+        }.issubset(prospective_df.columns):
             stage_table = prospective_df[prospective_df["cutoff_stage"] == selected_stage][
                 ["model_name", "roc_auc", "pr_auc", "recall_at_risk", "precision_at_risk", "f1_at_risk"]
             ].sort_values(by="roc_auc", ascending=False)
@@ -351,7 +394,10 @@ with tab_fairness:
 
     _, fairness_df = load_evaluation_tables()
 
-    if not fairness_df.empty:
+    if not fairness_df.empty and {
+        "protected_attribute", "subgroup", "sample_size", "actual_at_risk_rate",
+        "recall_equal_opportunity", "false_positive_rate", "accuracy",
+    }.issubset(fairness_df.columns):
         c_f1, c_f2 = st.columns([1, 1])
         with c_f1:
             st.markdown("#### Fairness Metrics by Subgroup (Stage T2 Holdout)")
@@ -363,7 +409,7 @@ with tab_fairness:
 
         with c_f2:
             fairness_fig = FIGURES_DIR / "fairness_subgroup_analysis.png"
-            if fairness_fig.exists():
+            if fairness_fig.is_file() and fairness_fig.stat().st_size > 0:
                 st.image(str(fairness_fig), caption="Recall & False Positive Rate across IMD Poverty Bands", use_container_width=True)
 
         st.markdown("---")
@@ -381,4 +427,6 @@ with tab_fairness:
                Advisors must use alerts strictly as a supportive prompt to offer academic resources and tutoring.
             """
         )
+    else:
+        st.info("Fairness audit results are unavailable in this deployment bundle.")
 

@@ -9,45 +9,23 @@ Predictive modeling and learning analytics benchmark using the Open University L
 
 ---
 
-## Deliverables & Documentation
-* 📄 **Comprehensive Academic Report:** [FINAL_PROJECT_REPORT.md](FINAL_PROJECT_REPORT.md)
-* 📋 **Revised Project Proposal:** [PROJECT_PROPOSAL_REVISED.md](PROJECT_PROPOSAL_REVISED.md)
-* 🗺️ **End-to-End System Flowchart:** [FLOWCHART.md](FLOWCHART.md)
-* 🗺️ **End-to-End System Flowchart:** [FLOWCHART.md](FLOWCHART.md) | [FLOWCHART.pdf](FLOWCHART.pdf) | [FLOWCHART.jpg](FLOWCHART.jpg)
-* 📊 **PowerPoint Presentation Deck:** [presentation/academic_performance_early_prediction.pptx](presentation/academic_performance_early_prediction.pptx)
-* 🗣️ **Word-for-Word Spoken Script:** [presentation/PRESENTATION_SCRIPT.md](presentation/PRESENTATION_SCRIPT.md)
-* 🖥️ **Dashboard Detailed Guide:** [DASHBOARD_EXPLANATION.md](DASHBOARD_EXPLANATION.md)
-* 📓 **Jupyter Pipeline Walkthrough:** [notebooks/01_full_pipeline_walkthrough.ipynb](notebooks/01_full_pipeline_walkthrough.ipynb)
-* 💡 **Interactive Decision-Support Dashboard:** [dashboard/app.py](dashboard/app.py)
+## Streamlit Dashboard
+
+The deployed app is [dashboard/app.py](dashboard/app.py). Its runtime dependencies are in [dashboard/requirements.txt](dashboard/requirements.txt).
 
 ---
 
-## Project Architecture
+## Files required by the dashboard
+
 ```
 university_student_academic_performance/
 ├── data/
-│   ├── open_university_learning_analytics_data/  # Raw OULAD CSV files (10.6M clicks)
-│   └── processed/                                # Point-in-time cutoff datasets (T0, T1, T2, T3)
-├── src/
-│   ├── data/
-│   │   └── loader.py                             # Relational schema ingestion & typing
-│   ├── features/
-│   │   └── build_features.py                     # Point-in-time temporal cutoff extractor
-│   ├── models/
-│   │   └── train_evaluate.py                     # GroupKFold & prospective 2014 benchmark
-│   └── evaluation/
-│       └── xai_fairness.py                       # SHAP importance & algorithmic fairness audit
+│   └── processed/                                # T0, T1, T2, T3 checkpoint data
 ├── dashboard/
-│   └── app.py                                    # Streamlit academic advisor decision tool
-├── notebooks/
-│   └── 01_full_pipeline_walkthrough.ipynb        # Interactive step-by-step notebook
-├── models/                                       # Trained joblib model artifacts (T0 to T3)
-├── reports/
-│   ├── figures/                                  # High-resolution charts (ROC-AUC progression, fairness)
-│   └── tables/                                   # Full metric comparison & subgroup audit tables
-├── requirements.txt                              # Environment dependencies
-├── FINAL_PROJECT_REPORT.md                       # Complete research paper
-└── PROJECT_PROPOSAL_REVISED.md                   # Formal updated research proposal
+│   ├── app.py
+│   └── requirements.txt
+├── models/                                       # Trained models and evaluation JSON
+└── .streamlit/config.toml
 ```
 
 ---
@@ -70,44 +48,23 @@ university_student_academic_performance/
 
 ---
 
-## How to Run
+## Run locally
 
-### 1. Setup Environment
 ```bash
-source .venv/bin/activate
-pip install -r requirements.txt
-```
-
-### 2. Generate Temporal Feature Stores (T0 to T3)
-```bash
-python -m src.features.build_features
-```
-
-### 3. Run Leakage-Free Model Training & Baselines
-```bash
-python -m src.models.train_evaluate
-```
-
-### 4. Run Explainability (XAI) & Fairness Audits
-```bash
-python -m src.evaluation.xai_fairness
-```
-
-### 5. Launch the Interactive Advisor Dashboard
-```bash
+pip install -r dashboard/requirements.txt
 streamlit run dashboard/app.py
 ```
 
 ### Deploy on Streamlit Community Cloud
 
-The dashboard uses the app, processed checkpoint data, trained models, and the evaluation tables and figures under `reports/`. Runtime packages are listed in [dashboard/requirements.txt](dashboard/requirements.txt), including the scikit-learn version used to save the model files. The original OULAD extracts are not needed to run it. The `.gitignore` excludes those large raw files and local environment files.
+The dashboard uses the app, processed checkpoint data, and trained models. Its performance view can use `models/evaluation_results.json`; fairness audit tables and figures are optional and are kept outside this GitHub repository. Runtime packages are listed in [dashboard/requirements.txt](dashboard/requirements.txt), including the scikit-learn version used to save the model files. The original OULAD extracts are not needed to run it. The `.gitignore` excludes those large raw files, local environment files, and the `presentation/` and `reports/` folders.
 
 1. Create an **empty** GitHub repository. Use a private repository unless you intend to make the student-level dashboard data publicly accessible.
 2. From this project folder, publish only the dashboard runtime files:
 
    ```bash
    git init -b main
-   git add .gitignore README.md requirements.txt .streamlit/config.toml dashboard data/processed models reports/figures reports/tables
+   git add .gitignore README.md .streamlit/config.toml dashboard data/processed models
    git commit -m "Prepare dashboard for deployment"
    git remote add origin https://github.com/YOUR-USERNAME/YOUR-REPOSITORY.git
    git push -u origin main
@@ -116,4 +73,4 @@ The dashboard uses the app, processed checkpoint data, trained models, and the e
    Replace the GitHub URL with the repository you created. If this folder already becomes a Git repository, skip `git init`.
 3. Connect GitHub to [Streamlit Community Cloud](https://share.streamlit.io/), choose the repository and `main` branch, and set the app file to `dashboard/app.py`.
 
-Keep `.streamlit/secrets.toml` and the original `data/open_university_learning_analytics_data/` files out of the repository.
+Keep `presentation/`, `reports/`, `.streamlit/secrets.toml`, and the original `data/open_university_learning_analytics_data/` files out of the repository. The dashboard can still show performance metrics from `models/evaluation_results.json`; fairness audit artifacts are not included.

@@ -5,6 +5,8 @@ __pycache__/
 *.py[cod]
 .DS_Store
 .idea/
+/presentation/
+/reports/
 
 # Keep credentials out of GitHub
 .streamlit/secrets.toml
