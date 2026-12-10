@@ -295,7 +295,10 @@ with tab_simulator:
             add_clicks = st.slider("Additional Content & Forum Clicks:", 0, 500, 100, step=25)
 
             curr_recency = int(st_row.get("vle_days_since_last_click", 10))
-            new_recency = st.slider("Target Inactivity Recency (Days):", 0, 30, max(0, curr_recency - 5))
+            # Keep the default inside the slider's 0–30 day range for students
+            # whose current inactivity period is longer than 35 days.
+            default_recency = min(30, max(0, curr_recency - 5))
+            new_recency = st.slider("Target Inactivity Recency (Days):", 0, 30, default_recency)
 
         with sim_col2:
             st.markdown("##### 📝 Adjust Assessment Marks")
