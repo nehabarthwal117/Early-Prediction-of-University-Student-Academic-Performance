@@ -100,14 +100,14 @@ streamlit run dashboard/app.py
 
 ### Deploy on Streamlit Community Cloud
 
-The dashboard needs the app, its processed checkpoint data, trained models, and evaluation tables/figures. Its runtime packages are listed in [dashboard/requirements.txt](dashboard/requirements.txt); this also matches the scikit-learn version used to save the model files. The original OULAD extracts are not needed to run it. The `.gitignore` excludes those large raw files and local environment files.
+The dashboard uses the app, processed checkpoint data, and trained models. Evaluation tables and figures under `reports/` are optional; they are not present in this checkout, so those panels will be empty until those files are added. Runtime packages are listed in [dashboard/requirements.txt](dashboard/requirements.txt), including the scikit-learn version used to save the model files. The original OULAD extracts are not needed to run it. The `.gitignore` excludes those large raw files and local environment files.
 
 1. Create an **empty** GitHub repository. Use a private repository unless you intend to make the student-level dashboard data publicly accessible.
 2. From this project folder, publish only the dashboard runtime files:
 
    ```bash
    git init -b main
-   git add .gitignore README.md requirements.txt .streamlit/config.toml dashboard data/processed models reports/figures reports/tables
+   git add .gitignore README.md requirements.txt .streamlit/config.toml dashboard data/processed models
    git commit -m "Prepare dashboard for deployment"
    git remote add origin https://github.com/YOUR-USERNAME/YOUR-REPOSITORY.git
    git push -u origin main
